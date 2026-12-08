@@ -46,6 +46,10 @@
   decimaler, så att 4,96 (visas som "5,0") hamnar i "5,0 - 5,9". När värdena eller gränserna
   har decimaler visar etiketterna minst en decimal, även med `breaks_decimals = 0` (tidigare
   "4 - 6"). Heltal med heltalsgränser är oförändrade.
+* `func_graf_karta_change()`: samma rättning av klassetiketterna ("4,0 – 4,9", "5,0 – 5,9")
+  och klassningen av förändringen. `breaks_round_labels` används inte längre: den flyttade
+  upp den nedre gränsen för att dölja överlappet, vilket inte behövs nu. Argumentet finns
+  kvar så att äldre anrop fungerar.
 
 * `func_hamta_dim_region()`: `fa_region_kod` var `"382"` och `"483"` i stället för `"0382"` och
   `"0483"` för Östhammar, Vingåker och Katrineholm, så de föll bort vid koppling på koden.

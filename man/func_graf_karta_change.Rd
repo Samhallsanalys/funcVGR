@@ -165,17 +165,22 @@ värden mörka) eller \code{"lowest"}.}
 \code{"quantile"} (lika många i varje klass) eller \code{"custom"} (egna gränser i
 \code{breaks_custom}). Används inte när \code{group} anges.}
 
-\item{breaks_custom}{Numerisk vektor med egna klassgränser. Används bara
-när \code{breaks_method = "custom"}.}
+\item{breaks_custom}{Numerisk vektor med egna klassgränser för förändringen.
+Används bara när \code{breaks_method = "custom"}. En klass börjar vid sin gräns,
+så \code{c(-2, 0, 2)} ger "< -2,0", "-2,0 – -0,1", "0,0 – 1,9" och "2,0 +" när
+förändringarna har decimaler.}
 
 \item{breaks_num_group}{Antal klasser (1–20). Används inte när \code{group}
 anges.}
 
-\item{breaks_decimals}{Antal decimaler i klassgränsernas etiketter.}
+\item{breaks_decimals}{Antal decimaler i klassgränsernas etiketter. Har
+gränserna eller förändringarna decimaler visas minst en decimal, och varje
+klass slutar ett steg under nästa gräns, så att inget värde står i två
+etiketter. Förändringarna klassas efter avrundning till etiketternas
+decimaler.}
 
-\item{breaks_round_labels}{\code{TRUE} flyttar upp den nedre gränsen i varje
-intervall ett steg för renare etiketter (t.ex. \code{"5,0 – 5,9"} i stället
-för \code{"4,9 – 5,9"}).}
+\item{breaks_round_labels}{Används inte längre (behålls så att äldre anrop
+fungerar). Klassetiketterna överlappar aldrig, se \code{breaks_decimals}.}
 
 \item{percentage_growth}{\code{TRUE} = procentuell förändring i stället för
 absolut förändring. Områden med startvärdet 0 får då inget värde och visas

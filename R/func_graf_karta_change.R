@@ -11,9 +11,15 @@
 #' överallt, också med en varning.
 #'
 #' @inheritParams func_graf_karta
-#' @param breaks_custom Numerisk vektor med egna klassgränser. Används bara
-#'   när `breaks_method = "custom"`.
-#' @param breaks_decimals Antal decimaler i klassgränsernas etiketter.
+#' @param breaks_custom Numerisk vektor med egna klassgränser för förändringen.
+#'   Används bara när `breaks_method = "custom"`. En klass börjar vid sin gräns,
+#'   så `c(-2, 0, 2)` ger "< -2,0", "-2,0 – -0,1", "0,0 – 1,9" och "2,0 +" när
+#'   förändringarna har decimaler.
+#' @param breaks_decimals Antal decimaler i klassgränsernas etiketter. Har
+#'   gränserna eller förändringarna decimaler visas minst en decimal, och varje
+#'   klass slutar ett steg under nästa gräns, så att inget värde står i två
+#'   etiketter. Förändringarna klassas efter avrundning till etiketternas
+#'   decimaler.
 #' @param df Data frame/`sf`-objekt med tidsseriedata. Varje område finns en
 #'   gång per år och har en geometrikolumn. Obligatorisk.
 #' @param df_value Namn på kolumnen med värden, t.ex. `"befolkning"`.
@@ -25,9 +31,8 @@
 #' @param color_low Färg för den ljusa änden av färgskalan.
 #' @param color_position Vilken ände som får mörkast färg: `"highest"` (höga
 #'   värden mörka) eller `"lowest"`.
-#' @param breaks_round_labels `TRUE` flyttar upp den nedre gränsen i varje
-#'   intervall ett steg för renare etiketter (t.ex. `"5,0 – 5,9"` i stället
-#'   för `"4,9 – 5,9"`).
+#' @param breaks_round_labels Används inte längre (behålls så att äldre anrop
+#'   fungerar). Klassetiketterna överlappar aldrig, se `breaks_decimals`.
 #' @param percentage_growth `TRUE` = procentuell förändring i stället för
 #'   absolut förändring. Områden med startvärdet 0 får då inget värde och visas
 #'   som saknade, med en varning.
@@ -100,7 +105,7 @@ func_graf_karta_change <- function(
   breaks_custom = NULL,                      # Custom break points (numeric vector, only used when breaks_method = "custom")
   breaks_num_group = 7,                      # Number of color categories/groups (1-20)
   breaks_decimals = 0,                       # Number of decimal places for break labels (0 = integers, 1 = one decimal, etc.)
-  breaks_round_labels = FALSE,               # Nudge lower bound of each interval for cleaner display: TRUE = "5.0-5.9", FALSE = "4.9-5.9"
+  breaks_round_labels = FALSE,               # No longer used (kept for old calls): labels never overlap ("4,0 – 4,9", "5,0 – 5,9")
   percentage_growth = FALSE,                 # Calculate as percentage growth instead of absolute change: TRUE/FALSE
   
   # === DATA LABELS - BASIC ===
@@ -254,22 +259,28 @@ func_graf_karta_change <- function(
     )
     
     has_dec <- any(breaks[!is.infinite(breaks)] != floor(breaks[!is.infinite(breaks)]))
-    dp      <- if (has_dec) max(1, decimals) else 0
+    # Classes are [lower, upper): with decimal limits or decimal values a label ends one step below
+    # the next limit ("4,0 – 4,9", "5,0 – 5,9"), so no value is in two labels (as func_graf_karta).
+    # The step is the smallest unit the labels show; values are classified after rounding to it
+    values_whole <- all(values == round(values), na.rm = TRUE)
+    finite_breaks <- breaks[is.finite(breaks)]
+    break_dec <- 0
+    while (break_dec < 6 && any(abs(finite_breaks * 10^break_dec - round(finite_breaks * 10^break_dec)) > 1e-9))
+      break_dec <- break_dec + 1
+    dp      <- if (has_dec || !values_whole) max(1, decimals, break_dec) else 0
     # Swedish decimal comma, as in the data labels (previously "1.4" in the legend but "1,4" on the map)
-    fmt     <- function(x) format(x, nsmall = dp, big.mark = "\u00a0", decimal.mark = ",", scientific = FALSE, trim = TRUE)
+    fmt     <- function(x) format(round(x, dp), nsmall = dp, big.mark = "\u00a0", decimal.mark = ",", scientific = FALSE, trim = TRUE)
     
     n <- length(breaks)
     labels <- c(
       paste0("< ", fmt(breaks[2])),
       if (n > 3) sapply(2:(n - 2), function(i) {
         lower <- breaks[i]; upper <- breaks[i + 1]
-        lo_disp <- if (breaks_round_labels && has_dec && i > 2) lower + 10^(-dp) else lower
-        if (upper == Inf) paste0(fmt(lo_disp), " +")
-        # Spaced en dash between the bounds - a plain "-" gave "-1.6--0.5" for negative ranges
-        else if (has_dec)  paste0(fmt(lo_disp), " – ", fmt(upper))
-        # "upper - 1" only labels [lower, upper) correctly when all values are whole numbers
-        else if (all(values == round(values), na.rm = TRUE)) paste0(fmt(lower), " – ", fmt(upper - 1))
-        else               paste0(fmt(lower), " – ", fmt(upper))
+        # breaks_round_labels is no longer needed: the labels never overlap
+        if (upper == Inf) paste0(fmt(lower), " +")
+        # Spaced en dash between the bounds - a plain "-" gave "-1.6--0.5" for negative ranges.
+        # The upper bound is one step (10^-dp; 1 for whole numbers) below the next limit
+        else paste0(fmt(lower), " – ", fmt(round(upper - 10^(-dp), dp)))
       }) else character(0),
       paste0(fmt(breaks[n - 1]), " +")
     )
@@ -277,12 +288,13 @@ func_graf_karta_change <- function(
     if (n == 2) labels <- "Alla värden"
 
     if (debug) { cat("Breaks:", toString(breaks), "\nLabels:", toString(labels), "\n") }
-    list(breaks = breaks, labels = labels)
+    list(breaks = breaks, labels = labels, round_to = dp)
   }
-  
+
   break_info          <- calc_breaks(df_diff$value_diff, breaks_method, breaks_custom, breaks_num_group, breaks_decimals)
-  df_diff$category    <- cut(df_diff$value_diff, breaks = break_info$breaks, labels = break_info$labels,
-                             include.lowest = TRUE, right = FALSE)
+  # Classify the change as the label shows it (rounded to the labels' decimals)
+  df_diff$category    <- cut(round(df_diff$value_diff, break_info$round_to), breaks = break_info$breaks,
+                             labels = break_info$labels, include.lowest = TRUE, right = FALSE)
   # Genuinely-NA categories are left NA so scale_fill_manual's na.value = "grey80" renders them as no-data
 
   if (debug) print(table(df_diff$category))
