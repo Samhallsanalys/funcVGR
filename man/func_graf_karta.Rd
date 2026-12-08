@@ -174,12 +174,18 @@ symboler i mm (typiskt 5–30).}
 \code{breaks_custom}). Används inte när \code{group} anges.}
 
 \item{breaks_custom}{Numerisk vektor med egna klassgränser. Används bara
-när \code{breaks_method = "custom"}.}
+när \code{breaks_method = "custom"}. En klass börjar vid sin gräns, så
+\code{c(4, 5, 6, 7)} ger "< 4,0", "4,0 - 4,9", "5,0 - 5,9", "6,0 - 6,9" och
+"7,0 +" när värdena har decimaler.}
 
 \item{breaks_num_group}{Antal klasser (1–20). Används inte när \code{group}
 anges.}
 
-\item{breaks_decimals}{Antal decimaler i klassgränsernas etiketter.}
+\item{breaks_decimals}{Antal decimaler i klassgränsernas etiketter. Har
+gränserna eller värdena decimaler visas minst en decimal, och varje klass
+slutar ett steg under nästa gräns ("4,0 - 4,9"), så att inget värde står i
+två etiketter. Värdena klassas efter avrundning till etiketternas
+decimaler, så att 4,96 (visas som "5,0") hamnar i "5,0 - 5,9".}
 
 \item{data_label_show}{Visa etiketter på kartan.}
 

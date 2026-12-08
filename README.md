@@ -415,7 +415,8 @@ func_hamta_dim_sni07(bransch, sni_column_name = "sni", add_key = TRUE)
 Koderna kan anges som text eller som tal. Länskoder har två siffror och kommunkoder
 fyra, och en inledande nolla läggs till där den fattas: `region_kod_prefix = c(14, 6)`
 ger Västra Götaland och Jönköpings län (`"06"`), och `114` ger Upplands Väsby (`"0114"`).
-Ett prefix som matchar behåller sin betydelse, så `"148"` ger kommunerna 1480–1489.
+Ett tal med tre siffror är alltid en kommunkod (`181` ger Södertälje, `"0181"`). Text
+matchas som den står, så `"148"` ger kommunerna 1480–1489.
 
 ### SCB
 
@@ -533,8 +534,12 @@ Samma historik finns i NEWS.md och visas i R med `news(package = "funcVGR")`.
   `box_whisker_range` kvartilavstånd (1,5 som standard); värden utanför ritas som punkter.
   * `group` ritar en låda per grupp bredvid varandra. Varje grupp har en fast plats i
     varje kategori, och en saknad grupp blir en egen grå "NA"-grupp.
-  * `horizontal = TRUE` ger liggande lådor, och `sort_by` sorterar kategorierna efter
-    medianen eller namnet.
+  * Saknade värden och texten `"NA"` blir en gemensam låda (eller grå grupp) `"NA"`, som
+    alltid står sist, även med `sort_by`.
+  * `horizontal = TRUE` ger liggande lådor med den första kategorin överst, och `sort_by`
+    sorterar kategorierna efter medianen eller namnet. `x_axis_*` och `x_angle` gäller
+    kategoriaxeln även när lådorna ligger (i ett liggande `func_graf_barchart()` gäller de
+    den nedre axeln, och första kategorin står nederst).
   * `box_mean` visar medelvärdet som en romb, `point_show` ritar alla värden som punkter
     spridda i sidled, och `data_labels` skriver medianen bredvid lådan.
   * `y_break_line` kan vara ett eller flera tal, eller `"mean"` och `"median"`.
@@ -554,8 +559,19 @@ Samma historik finns i NEWS.md och visas i R med `news(package = "funcVGR")`.
   `"0114"`. Tidigare gav text som `"6"` och tal som `114` inga rader alls. Ett prefix som
   matchar behåller sin betydelse: `"148"` ger fortfarande kommunerna 1480–1489. Två siffror är
   alltid en hel länskod och ändras inte (`"11"` ger inga rader).
+  **Bakåtinkompatibelt för tal:** ett tal med tre siffror är alltid en kommunkod, så `181`
+  blir `"0181"` (Södertälje, tidigare 1814 Lekeberg) och `148` ger inga rader. Ange
+  delprefix som `"148"` som text.
 
 #### Rättat
+
+* `func_graf_karta()`: klassetiketterna med decimaler överlappade ("4,9 - 5,9", "5,9 - 6,9"),
+  så samma värde stod i två klasser. En klass omfattar sin nedre gräns, så etiketten slutar nu
+  ett steg under nästa gräns: med gränserna 4, 5, 6 och 7 blir det "< 4,0", "4,0 - 4,9",
+  "5,0 - 5,9", "6,0 - 6,9" och "7,0 +". Värdena klassas efter avrundning till etiketternas
+  decimaler, så att 4,96 (visas som "5,0") hamnar i "5,0 - 5,9". När värdena eller gränserna
+  har decimaler visar etiketterna minst en decimal, även med `breaks_decimals = 0` (tidigare
+  "4 - 6"). Heltal med heltalsgränser är oförändrade.
 
 * `func_hamta_dim_region()`: `fa_region_kod` var `"382"` och `"483"` i stället för `"0382"` och
   `"0483"` för Östhammar, Vingåker och Katrineholm, så de föll bort vid koppling på koden.

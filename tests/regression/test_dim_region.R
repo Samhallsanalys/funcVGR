@@ -49,7 +49,12 @@ kontroll("prefix \"114\" ger Upplands Väsby (0114)",
 # Ett prefix som redan matchar behåller sin betydelse (som i 0.4.0)
 antal <- function(p) nrow(suppressMessages(dim_region(region_kod_prefix = p)))
 kontroll("prefix \"148\" ger kommunerna 1480-1489 (9 st)", antal("148") == 9)
-kontroll("prefix 148 ger kommunerna 1480-1489 (9 st)", antal(148) == 9)
+# Ett tal med tre siffror är alltid en kommunkod (beslut 2026-12-08): 148 blir "0148" och 181 "0181"
+kontroll("prefix 148 (tal) blir \"0148\" och ger inga rader", antal(148) == 0)
+kontroll("prefix 181 (tal) ger bara Södertälje (0181), inte 1814 Lekeberg",
+         identical(suppressMessages(dim_region(region_kod_prefix = 181))$region_kod, "0181"))
+kontroll("prefix \"181\" (text) behåller sin betydelse (1814 Lekeberg)",
+         identical(suppressMessages(dim_region(region_kod_prefix = "181"))$region_kod, "1814"))
 kontroll("prefix \"1\" ger alla koder som börjar med 1 (138 st)", antal("1") == 138)
 kontroll("prefix \"2\" ger alla koder som börjar med 2 (75 st)", antal("2") == 75)
 kontroll("prefix 1 (tal) ger Stockholms län, 01 (27 st)", antal(1) == 27)

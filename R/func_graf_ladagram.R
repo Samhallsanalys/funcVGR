@@ -25,14 +25,20 @@
 #' @param y_value Namn på den numeriska kolumn vars fördelning ska visas, som
 #'   text. Obligatorisk.
 #' @param x_value Kolumn med kategorierna, en låda per kategori. `NULL`
-#'   (standard) ger en låda för alla värden.
+#'   (standard) ger en låda för alla värden. Saknade värden och texten `"NA"`
+#'   blir en gemensam låda `"NA"`, som alltid står sist, även med `sort_by`.
+#'   Detsamma gäller `group` (en grå grupp `"NA"` som inte behöver någon färg
+#'   i `colors`).
 #' @param group Kolumn som delar upp lådorna i färger bredvid varandra inom
 #'   varje kategori, t.ex. kön. `NULL` = en färg.
 #' @param legend_position Förklaringens placering: `"right"`, `"left"`,
 #'   `"top"`, `"bottom"` eller `"none"`. Anges den inte blir det `"right"` med
 #'   `group`, annars `"none"`.
 #' @param horizontal `TRUE` ger liggande lådor (kategorierna på den lodräta
-#'   axeln), som passar långa kategorinamn.
+#'   axeln), som passar långa kategorinamn. Den första kategorin står överst,
+#'   och `x_axis_*` och `x_angle` gäller fortfarande kategoriaxeln. Det skiljer
+#'   sig från ett liggande `func_graf_barchart()`, där första kategorin står
+#'   nederst och `x_axis_*` gäller den nedre axeln.
 #' @param sort_by Lådornas ordning: `"value_asc"` eller `"value_desc"` (efter
 #'   medianen), `"name_asc"` eller `"name_desc"`. `NULL` = kategoriernas
 #'   ordning (faktornivåer, annars förekomstordning).
@@ -195,12 +201,13 @@ func_graf_ladagram <- function(
     return(NULL)
   }
 
-  # --- Categories: one box for all values without x_value; a missing category is its own "NA" box, last unless sort_by sorts it among the others ---
+  # --- Categories: one box for all values without x_value; a missing category is its own "NA" box, always last.
+  # The text "NA" and missing values are the same box (as func_d3_ladagram), so "NA" is one level ---
   x_col <- x_value %||% ".alla"
   if (is.null(x_value)) df_work$.alla <- factor("")
   cat_levels <- if (is.factor(df_work[[x_col]])) setdiff(levels(droplevels(df_work[[x_col]])), NA)
                 else unique(stats::na.omit(as.character(df_work[[x_col]])))
-  if (anyNA(as.character(df_work[[x_col]]))) cat_levels <- c(cat_levels, "NA")
+  if (anyNA(as.character(df_work[[x_col]])) || "NA" %in% cat_levels) cat_levels <- c(setdiff(cat_levels, "NA"), "NA")
   df_work$.x <- as.character(df_work[[x_col]]); df_work$.x[is.na(df_work$.x)] <- "NA"
 
   # --- Facets and groups (same rules as func_graf_linjediagram) ---
@@ -214,6 +221,10 @@ func_graf_ladagram <- function(
   if (!is.null(group)) {
     group_levels <- if (is.factor(df_work[[group]])) setdiff(levels(droplevels(df_work[[group]])), NA)
                     else unique(stats::na.omit(as.character(df_work[[group]])))
+    # A missing group is its own grey "NA" group last (as func_d3_ladagram); the text "NA" joins it
+    g_chr  <- as.character(df_work[[group]])
+    har_na <- anyNA(g_chr) || "NA" %in% group_levels
+    group_levels <- setdiff(group_levels, "NA")
     if (is.null(colors)) colors <- viridisLite::viridis(length(group_levels), option = "D")
     if (!is.null(names(colors))) {
       missing_groups <- setdiff(group_levels, names(colors))
@@ -222,9 +233,11 @@ func_graf_ladagram <- function(
     } else {
       color_mapping <- stats::setNames(rep(colors, length.out = length(group_levels)), group_levels)
     }
-    # A missing group is its own grey "NA" group last (as func_d3_ladagram)
-    g_chr <- as.character(df_work[[group]])
-    if (anyNA(g_chr)) { g_chr[is.na(g_chr)] <- "NA"; group_levels <- c(group_levels, "NA"); color_mapping[["NA"]] <- "grey50" }
+    if (har_na) {
+      g_chr[is.na(g_chr)] <- "NA"
+      group_levels <- c(group_levels, "NA")
+      color_mapping[["NA"]] <- "grey50"
+    }
     df_work[[group]] <- factor(g_chr, levels = group_levels)
   }
   box_color <- if (!is.null(colors)) unname(colors[1]) else "#2E86AB"   # single colour without group
@@ -258,6 +271,7 @@ func_graf_ladagram <- function(
       value_desc = cat_levels[order(-cat_med)],
       name_asc   = sort(cat_levels),
       name_desc  = sort(cat_levels, decreasing = TRUE))
+    cat_levels <- c(setdiff(cat_levels, "NA"), intersect("NA", cat_levels))   # "NA" always last
   }
   # Horizontal boxes: the first category at the top (coord_flip draws the first level at the bottom)
   axis_levels <- if (horizontal) rev(cat_levels) else cat_levels

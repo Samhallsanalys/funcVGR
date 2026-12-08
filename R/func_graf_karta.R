@@ -73,10 +73,16 @@
 #'   `"quantile"` (lika många i varje klass) eller `"custom"` (egna gränser i
 #'   `breaks_custom`). Används inte när `group` anges.
 #' @param breaks_custom Numerisk vektor med egna klassgränser. Används bara
-#'   när `breaks_method = "custom"`.
+#'   när `breaks_method = "custom"`. En klass börjar vid sin gräns, så
+#'   `c(4, 5, 6, 7)` ger "< 4,0", "4,0 - 4,9", "5,0 - 5,9", "6,0 - 6,9" och
+#'   "7,0 +" när värdena har decimaler.
 #' @param breaks_num_group Antal klasser (1–20). Används inte när `group`
 #'   anges.
-#' @param breaks_decimals Antal decimaler i klassgränsernas etiketter.
+#' @param breaks_decimals Antal decimaler i klassgränsernas etiketter. Har
+#'   gränserna eller värdena decimaler visas minst en decimal, och varje klass
+#'   slutar ett steg under nästa gräns ("4,0 - 4,9"), så att inget värde står i
+#'   två etiketter. Värdena klassas efter avrundning till etiketternas
+#'   decimaler, så att 4,96 (visas som "5,0") hamnar i "5,0 - 5,9".
 #' @param data_label_show Visa etiketter på kartan.
 #' @param data_label_text_size Etiketternas teckenstorlek i mm (ggplot2:s
 #'   textenhet, 3 mm ≈ 8,5 punkter).
@@ -189,7 +195,7 @@ func_graf_karta <- function(
   breaks_method = "equal",         # Method: "equal" (equal intervals), "quantile" (equal counts), "custom" (user-defined)
   breaks_custom = NULL,            # Custom break points (numeric vector, only used when breaks_method = "custom")
   breaks_num_group = 4,            # Number of color categories/groups (1-20) (gradient mode only, ignored when group is set)
-  breaks_decimals = 0,             # Decimal places in break interval labels (0 = integers, 1 = one decimal, etc.)
+  breaks_decimals = 0,             # Decimal places in break interval labels (0 = integers, 1 = one decimal, etc.). With decimals a class ends one step below the next limit ("4,0 - 4,9")
 
   # === DATA LABELS - BASIC ===
   data_label_show = TRUE,          # Show labels on map: TRUE/FALSE
@@ -314,6 +320,30 @@ func_graf_karta <- function(
     # otherwise e.g. 9.5 falls in [5, 10) but would be labelled "5 - 9"
     values_whole <- all(values == round(values), na.rm = TRUE)
 
+    # Decimal limits or decimal values: classes are [lower, upper), so a label ends one step below the
+    # next limit ("4,0 - 4,9", "5,0 - 5,9") and no value is in two labels. The step is the smallest unit
+    # the labels show (at least one decimal, and as many as the limits have), and values are classified
+    # after rounding to it, so 4.96 (shown as "5,0") is coloured "5,0 - 5,9"
+    if (has_decimals || !values_whole) {
+      finite_breaks <- breaks[is.finite(breaks)]
+      break_decimals <- 0
+      while (break_decimals < 6 && any(abs(finite_breaks * 10^break_decimals - round(finite_breaks * 10^break_decimals)) > 1e-9))
+        break_decimals <- break_decimals + 1
+      label_decimals <- max(1, decimals, break_decimals)
+      step <- 10^-label_decimals
+      fmt_limit <- function(x) format(round(x, label_decimals), nsmall = label_decimals, big.mark = " ",
+                                      decimal.mark = ",", scientific = FALSE)
+      labels <- c(
+        paste("<", fmt_limit(breaks[2])),
+        if (length(breaks) > 3) vapply(2:(length(breaks) - 2), function(i)
+          paste(fmt_limit(breaks[i]), "-", fmt_limit(breaks[i + 1] - step)), character(1)) else character(0),
+        paste(fmt_limit(breaks[length(breaks) - 1]), "+")
+      )
+      if (length(breaks) == 2) labels <- "Alla värden"
+      if (debug) cat("Breaks:", toString(breaks), "\nLabels:", toString(labels), "\n")
+      return(list(breaks = breaks, labels = labels, round_to = label_decimals))
+    }
+
     labels <- c(
       paste("<", format(breaks[2], nsmall = if(has_decimals) max(1, decimals) else 0, big.mark = "\u00a0", decimal.mark = ",", scientific = FALSE)),
       if (length(breaks) > 3) sapply(2:(length(breaks)-2), function(i) {
@@ -408,7 +438,9 @@ func_graf_karta <- function(
     }
   } else {
     break_info <- calc_breaks(df[[df_value]], breaks_method, breaks_custom, breaks_num_group, breaks_decimals)
-    df$category <- cut(df[[df_value]], breaks = break_info$breaks, labels = break_info$labels,
+    # Classify the value as the label shows it (round_to = the labels' decimals; NULL for whole numbers)
+    class_values <- if (is.null(break_info$round_to)) df[[df_value]] else round(df[[df_value]], break_info$round_to)
+    df$category <- cut(class_values, breaks = break_info$breaks, labels = break_info$labels,
                        include.lowest = TRUE, right = FALSE)
     color_mapping <- colorRampPalette(if (color_position == "highest") c("white", color) else c(color, "white"))(length(break_info$labels))
   }

@@ -126,7 +126,10 @@ func_graf_boxplot(
 (geometrin används inte). Obligatorisk.}
 
 \item{x_value}{Kolumn med kategorierna, en låda per kategori. \code{NULL}
-(standard) ger en låda för alla värden.}
+(standard) ger en låda för alla värden. Saknade värden och texten \code{"NA"}
+blir en gemensam låda \code{"NA"}, som alltid står sist, även med \code{sort_by}.
+Detsamma gäller \code{group} (en grå grupp \code{"NA"} som inte behöver någon färg
+i \code{colors}).}
 
 \item{y_value}{Namn på den numeriska kolumn vars fördelning ska visas, som
 text. Obligatorisk.}
@@ -173,7 +176,10 @@ Långa ord avstavas. \code{NULL} = ingen radbrytning.}
 \code{"serif"} eller \code{"mono"}. Används \code{"sans"} om det saknas.}
 
 \item{horizontal}{\code{TRUE} ger liggande lådor (kategorierna på den lodräta
-axeln), som passar långa kategorinamn.}
+axeln), som passar långa kategorinamn. Den första kategorin står överst,
+och \verb{x_axis_*} och \code{x_angle} gäller fortfarande kategoriaxeln. Det skiljer
+sig från ett liggande \code{func_graf_barchart()}, där första kategorin står
+nederst och \verb{x_axis_*} gäller den nedre axeln.}
 
 \item{sort_by}{Lådornas ordning: \code{"value_asc"} eller \code{"value_desc"} (efter
 medianen), \code{"name_asc"} eller \code{"name_desc"}. \code{NULL} = kategoriernas

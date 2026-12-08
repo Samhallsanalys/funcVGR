@@ -11,6 +11,9 @@
 #' överallt, också med en varning.
 #'
 #' @inheritParams func_graf_karta
+#' @param breaks_custom Numerisk vektor med egna klassgränser. Används bara
+#'   när `breaks_method = "custom"`.
+#' @param breaks_decimals Antal decimaler i klassgränsernas etiketter.
 #' @param df Data frame/`sf`-objekt med tidsseriedata. Varje område finns en
 #'   gång per år och har en geometrikolumn. Obligatorisk.
 #' @param df_value Namn på kolumnen med värden, t.ex. `"befolkning"`.

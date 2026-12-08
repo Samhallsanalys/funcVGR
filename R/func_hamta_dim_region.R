@@ -20,16 +20,16 @@
 #'   dessa prefix. Ett värde, t.ex. `"14"` för Västra Götaland, eller en
 #'   vektor, t.ex. `c("12", "14")` för Skåne och Västra Götaland. Koderna kan
 #'   anges som text eller som tal. Länskoder har två siffror och kommunkoder fyra,
-#'   och den inledande nollan läggs till där den fattas: ett ensiffrigt tal är ett
-#'   län (`6` blir `"06"`, Jönköpings län, och `c(14, 13, 6)` blir
-#'   `c("14", "13", "06")`), och ett prefix med en eller tre siffror som inte matchar
-#'   någon kod får en nolla om det då matchar (`"6"` blir `"06"`, `114` och `"114"`
-#'   blir `"0114"`, Upplands Väsby). Två siffror är alltid en hel länskod och ändras
-#'   inte (`"11"` ger inga rader). Ett prefix som matchar behåller sin betydelse:
-#'   `"148"` ger kommunerna 1480–1489 och `"1"` alla koder som börjar med 1. Ange
-#'   därför kommunkoder som text med nollan: talet `181` (Södertälje) matchar 1814
-#'   Lekeberg och ändras inte. `NA` ignoreras; bara `NA` ger ett fel, och en tom
-#'   vektor ger inga rader. `NULL` = ingen filtrering.
+#'   och den inledande nollan läggs till där den fattas. Ett tal med en siffra är
+#'   ett län och ett tal med tre siffror en kommun: `6` blir `"06"` (Jönköpings län),
+#'   `c(14, 13, 6)` blir `c("14", "13", "06")` och `181` blir `"0181"`
+#'   (Södertälje). Text matchas som den står, men text med en eller tre siffror
+#'   som inte matchar någon kod får en nolla om det då matchar (`"6"` blir
+#'   `"06"`, `"114"` blir `"0114"`, Upplands Väsby); `"148"` ger kommunerna
+#'   1480–1489 och `"1"` alla koder som börjar med 1. Ange alltså ett prefix som
+#'   `148` som text. Två siffror är alltid en hel länskod och ändras inte (`"11"`
+#'   ger inga rader). `NA` ignoreras; bara `NA` ger ett fel, och en tom vektor ger
+#'   inga rader. `NULL` = ingen filtrering.
 #' @param hamta_enbart_VGR `TRUE` behåller bara Västra Götalands län (`"14"`)
 #'   och dess kommuner.
 #' @param hamta_riket `TRUE` lägger till riket (`"00"`) om det saknas efter
@@ -45,7 +45,7 @@
 #'
 #' @example inst/examples/func_hamta_dim_region.R
 func_hamta_dim_region <- function(gruppering = "alla", 
-                                  region_kod_prefix = NULL, #Filter region_kod based on prefix. 14 = return all region_kod that starts with 14. Several allowed: c(14, 13, 6) (a missing leading zero is added: 6 -> "06", 114 -> "0114")
+                                  region_kod_prefix = NULL, #Filter region_kod based on prefix. 14 = return all region_kod that starts with 14. Several allowed: c(14, 13, 6) (a missing leading zero is added: 6 -> "06", 114 -> "0114"; a 3-digit number is always a kommun, 181 -> "0181")
                                   hamta_enbart_VGR = FALSE, 
                                   hamta_riket = FALSE,
                                   hamta_kba = FALSE,
@@ -390,9 +390,11 @@ func_hamta_dim_region <- function(gruppering = "alla",
     if (!length(prefixes) && length(region_kod_prefix)) {
       stop("region_kod_prefix must have at least one value that is not NA")
     }
+    # A number cannot be a partial code with its zero lost: one digit is a län (6 -> "06") and
+    # three digits are always a kommun (181 -> "0181" Södertälje, even though 181 would match 1814)
     if (is.numeric(region_kod_prefix)) {
-      ett_tal <- nchar(prefixes) == 1
-      prefixes[ett_tal] <- paste0("0", prefixes[ett_tal])
+      utan_nolla <- nchar(prefixes) %in% c(1, 3)
+      prefixes[utan_nolla] <- paste0("0", prefixes[utan_nolla])
     }
     finns <- function(p) any(startsWith(dim_region$region_kod, p))
     utan_traff <- nchar(prefixes) %in% c(1, 3) &
